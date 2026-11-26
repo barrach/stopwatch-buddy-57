@@ -421,7 +421,9 @@ export default function NewObservation() {
                 )}
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground">Contrato *</Label>
+                <div className="flex h-6 items-center">
+                  <Label className="text-xs text-muted-foreground">Contrato *</Label>
+                </div>
                 <Select value={obraId} onValueChange={(v) => { setObraId(v); setRotaId(""); }}>
                   <SelectTrigger className="mt-1"><SelectValue placeholder="Selecione..." /></SelectTrigger>
                   <SelectContent>
@@ -430,17 +432,18 @@ export default function NewObservation() {
                 </Select>
               </div>
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex h-6 items-center justify-between">
                   <Label className="text-xs text-muted-foreground">Rota *</Label>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={() => refetchRotas()}
                     disabled={!obraId || isFetchingRotas}
-                    className="text-xs text-primary flex items-center gap-1 disabled:opacity-50"
+                    className="h-6 px-1 text-xs text-primary gap-1"
                   >
                     {isFetchingRotas ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
                     Atualizar
-                  </button>
+                  </Button>
                 </div>
                 <Select value={rotaId} onValueChange={setRotaId} disabled={!obraId}>
                   <SelectTrigger className="mt-1"><SelectValue placeholder={!obraId ? "Selecione o contrato primeiro" : rotas.length === 0 ? "Nenhuma rota para este contrato" : "Selecione..."} /></SelectTrigger>
