@@ -29,6 +29,7 @@ import { applyManualAdjustments } from "@/lib/manualAdjustments";
 import { applyDbWeighting } from "@/lib/manualAdjustments";
 import { LegendTooltip } from "@/components/LegendTooltip";
 import NpeTraceabilityModal from "@/components/NpeTraceabilityModal";
+import { aggregateRouteProductivity } from "@/lib/routeProductivity";
 
 // ── Color constants (BI-grade palette) ───────────────────────────
 const CATEGORY_COLORS: Record<string, string> = {
@@ -384,6 +385,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { obraFilter: userObraRestriction, isAdmin: isAdminUser } = useUserObra();
   const [obraFilter, setObraFilter] = useState("all");
+  const [routeChartFilter, setRouteChartFilter] = useState("all");
   const [aiReport, setAiReport] = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [aiReportExpanded, setAiReportExpanded] = useState(false);
@@ -437,6 +439,15 @@ export default function Dashboard() {
     queryKey: ["obras", "ativas"],
     queryFn: async () => {
       const { data, error } = await supabase.from("obras").select("id, nome").eq("status", "Ativo").order("nome");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: dashboardRoutes = [] } = useQuery({
+    queryKey: ["rotas", "dashboard"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("rotas").select("id, nome, obra_id").order("nome");
       if (error) throw error;
       return data;
     },
@@ -812,6 +823,19 @@ export default function Dashboard() {
       .sort((a, b) => (b["Trabalhando"] || 0) - (a["Trabalhando"] || 0));
   }, [records, allDescriptions, isExternalRecord]);
   
+
+  const availableChartRoutes = useMemo(() => dashboardRoutes
+    .filter(route => effectiveObraFilter === "all" || route.obra_id === effectiveObraFilter)
+    .filter(route => !crossFilters.contrato || obras.find(obra => obra.id === route.obra_id)?.nome === crossFilters.contrato)
+    .map(route => ({ ...route, label: effectiveObraFilter === "all"
+      ? `${route.nome} · ${obras.find(obra => obra.id === route.obra_id)?.nome || "Sem contrato"}` : route.nome })),
+    [dashboardRoutes, effectiveObraFilter, crossFilters.contrato, obras]);
+
+  const effectiveRouteChartFilter = availableChartRoutes.some(route => route.id === routeChartFilter) ? routeChartFilter : "all";
+  const byRoute = useMemo(() => aggregateRouteProductivity(
+    effectiveRouteChartFilter === "all" ? records : records.filter(record => record.rota_id === effectiveRouteChartFilter),
+    allDescriptions, getHH, getParentCatName, canonicalDescription, effectiveObraFilter === "all",
+  ), [records, effectiveRouteChartFilter, allDescriptions, getHH, getParentCatName, effectiveObraFilter]);
 
   // 6) By Time — productivity % breakdown, supports horario/weekday/month
   const byTimeGrouped = useMemo(() => {
@@ -1997,6 +2021,78 @@ export default function Dashboard() {
 
 
 
+        {/* Produtividade por rota */}
+        <div id="chart-rota" className="stat-card animate-fade-in mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">
+                Produtividade por rota
+              </h3>
+
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <Select value={effectiveRouteChartFilter} onValueChange={setRouteChartFilter}>
+                <SelectTrigger aria-label="Filtrar produtividade por rota" className="w-[240px] max-w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as rotas</SelectItem>
+                  {availableChartRoutes.map(route => <SelectItem key={route.id} value={route.id}>{route.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <ZoomButton onClick={() => setZoomChart("rota")} />
+            </div>
+          </div>
+          {byRoute.length === 0 ? (
+            <div className="h-40 flex items-center justify-center text-sm text-muted-foreground">Nenhuma observação para as rotas e o período selecionados.</div>
+          ) : <div className="flex flex-col lg:flex-row gap-3 lg:gap-4">
+            <div className="min-w-0 flex-1">
+              <ResponsiveContainer width="100%" height={isMobileView ? 350 : STACKED_CHART_HEIGHT}>
+                <BarChart data={byRoute} margin={{ ...STACKED_CHART_MARGIN, left: 10 }} barCategoryGap="14%">
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} opacity={0.3} />
+                  <XAxis interval={0} height={80} dataKey="name" tickFormatter={(name: string) => name.length > 23 ? `${name.slice(0, 22)}…` : name} tick={{ fontSize: isMobileView ? 8 : 10, fill: TICK_COLOR }} angle={-35} textAnchor="end" />
+                  <YAxis tick={{ fontSize: isMobileView ? 9 : 11, fill: TICK_COLOR }} domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={(v) => `${v}%`} width={45} />
+                  <Tooltip
+                    shared={false}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const item = payload.find((p: any) => p?.dataKey && p?.payload) || payload[0];
+                      const data = item?.payload;
+                      if (!data || !item) return null;
+                      const desc = item.dataKey as string;
+                      const pct = typeof item.value === "number" ? item.value : data[desc] || 0;
+                      return (
+                        <div style={{ ...tooltipStyle, padding: "12px 16px", minWidth: 180 }}>
+                          <strong style={{ fontSize: 13, display: "block", marginBottom: 8 }}>{data.name}</strong>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, lineHeight: 1.8, fontSize: 11 }}>
+                            <span style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: item.fill || getDescriptionCategoryColor("", desc), display: "inline-block", flexShrink: 0 }} />
+                            <span style={{ flex: 1 }}>{displayName(desc)}</span>
+                            <span style={{ fontWeight: 600 }}>{pct}%</span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  {renderStackedBars(nonNpeDescriptions)}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="shrink-0 lg:max-w-[28%]">
+              <div className="flex flex-wrap gap-2 lg:flex-col lg:gap-[5px]" style={{ paddingTop: isMobileView ? 0 : STACKED_CHART_MARGIN.top }}>
+                {isMobileView ? [...nonNpeDescriptions].reverse().map(desc => (
+                  <LegendTooltip key={desc} name={displayName(desc)} description={descriptionTooltipMap[desc]}>
+                    <div className="flex items-center gap-2 text-xs text-foreground">
+                      <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: getDescColor(desc) }} />
+                      {displayName(desc)}
+                    </div>
+                  </LegendTooltip>
+                )) : renderLegendList(nonNpeDescriptions, descriptionTooltipMap)}
+              </div>
+            </div>
+          </div>}
+        </div>
+
+
+
+
         {/* Causas Externas de Parada */}
         {externalCausas.length > 0 && (
           <div id="chart-externas" className="stat-card animate-fade-in mb-6">
@@ -2224,6 +2320,44 @@ export default function Dashboard() {
             <div className="min-w-0 min-h-0" style={{ flex: '7 1 0%' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bySpecialty} margin={ZOOM_STACKED_CHART_MARGIN} barCategoryGap="14%" onClick={handleSpecialtyClick}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} opacity={0.3} />
+                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: TICK_COLOR }} angle={-25} textAnchor="end" />
+                  <YAxis tick={{ fontSize: 12, fill: TICK_COLOR }} domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={(v) => `${v}%`} />
+                  <Tooltip shared={false} content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const item = payload.find((p: any) => p?.dataKey && p?.payload) || payload[0];
+                    const data = item?.payload;
+                    if (!data || !item) return null;
+                    const desc = item.dataKey as string;
+                    const pct = typeof item.value === "number" ? item.value : data[desc] || 0;
+                    return (
+                      <div style={{ ...tooltipStyle, padding: "12px 16px", minWidth: 200 }}>
+                        <strong style={{ fontSize: 14, display: "block", marginBottom: 8 }}>{data.name}</strong>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, lineHeight: 1.8, fontSize: 12 }}>
+                          <span style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: item.fill || getDescriptionCategoryColor("", desc), display: "inline-block" }} />
+                          <span style={{ flex: 1 }}>{displayName(desc)}</span>
+                          <span style={{ fontWeight: 600 }}>{pct}%</span>
+                        </div>
+                      </div>
+                    );
+                  }} />
+                  {renderStackedBars(nonNpeDescriptions)}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="shrink-0 overflow-auto" style={{ flex: '0 0 28%', maxWidth: '28%', paddingTop: ZOOM_STACKED_CHART_MARGIN.top }}>
+              {renderLegendList(nonNpeDescriptions, descriptionTooltipMap)}
+            </div>
+          </div>
+        </ChartZoomDialog>
+
+
+        {/* Rota */}
+        <ChartZoomDialog title="Produtividade por rota" open={zoomChart === "rota"} onOpenChange={(o) => !o && setZoomChart(null)}>
+          <div className="flex flex-col xl:flex-row gap-3 h-full">
+            <div className="min-w-0 min-h-0" style={{ flex: '7 1 0%' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byRoute} margin={ZOOM_STACKED_CHART_MARGIN} barCategoryGap="14%">
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} opacity={0.3} />
                   <XAxis dataKey="name" tick={{ fontSize: 12, fill: TICK_COLOR }} angle={-25} textAnchor="end" />
                   <YAxis tick={{ fontSize: 12, fill: TICK_COLOR }} domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={(v) => `${v}%`} />
