@@ -6,8 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import logoMega from "@/assets/logo-mega.png";
-import { Clock, ShieldX } from "lucide-react";
+import logoMega from "@/assets/megasteam-login.png.asset.json";
+import { Clock, ShieldX, Eye, EyeOff } from "lucide-react";
 
 interface Obra {
   id: string;
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [nome, setNome] = useState("");
   const [obraId, setObraId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -43,7 +44,7 @@ export default function LoginPage() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-sm space-y-6">
           <div className="flex flex-col items-center gap-3">
-            <img src={logoMega} alt="Logo" className="w-14 h-14 object-contain" />
+            <img src={logoMega.url} alt="Megasteam" className="w-64 max-w-full aspect-[640/241] object-contain" />
             <div className="text-center">
               <h1 className="text-xl font-bold text-foreground">ProdControl</h1>
               <p className="text-sm text-muted-foreground">Medição de Produtividade</p>
@@ -119,7 +120,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-3">
-          <img src={logoMega} alt="Logo" className="w-14 h-14 object-contain" />
+          <img src={logoMega.url} alt="Megasteam" className="w-64 max-w-full aspect-[640/241] object-contain" />
           <div className="text-center">
             <h1 className="text-xl font-bold text-foreground">ProdControl</h1>
             <p className="text-sm text-muted-foreground">Medição de Produtividade</p>
@@ -143,7 +144,21 @@ export default function LoginPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Senha</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
+            <div className="relative">
+              <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} className="pr-12" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-0 top-0 text-muted-foreground"
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword(value => !value)}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+            </div>
           </div>
 
           {isSignUp && (
