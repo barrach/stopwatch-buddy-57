@@ -519,6 +519,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      access_can_observe: { Args: { target_obra: string }; Returns: boolean }
+      access_contract: { Args: { target_obra: string }; Returns: boolean }
+      access_is_admin: { Args: never; Returns: boolean }
+      access_is_approved: { Args: never; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

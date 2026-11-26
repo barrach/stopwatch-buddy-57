@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795694948082,
+      "tag": "0000_restrict_selected_table_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795695064262,
+      "tag": "0001_verify_selected_access_policies",
+      "breakpoints": true
+    }
+  ]
+}
