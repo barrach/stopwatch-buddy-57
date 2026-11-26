@@ -7,6 +7,20 @@ FROM public.profiles p JOIN public.user_roles r USING (user_id)
 WHERE p.status = 'aprovado';
 GRANT SELECT ON access_test_accounts TO authenticated;
 
+-- Prevent the per-row authorization regression that timed out large pages.
+DO $$
+DECLARE t text; expression text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['observacoes','rotas','contratos','relatorios_salvos','obras'] LOOP
+    SELECT qual INTO STRICT expression FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = t AND policyname = 'contract_read';
+    IF expression LIKE '%access_contract(%' OR expression NOT LIKE '%SELECT access_is_admin()%'
+       OR expression NOT LIKE '%SELECT access_approved_obra_id()%' THEN
+      RAISE EXCEPTION 'Read authorization is not cached for %', t;
+    END IF;
+  END LOOP;
+END $$;
+
 SET LOCAL ROLE anon;
 DO $$
 DECLARE t text;

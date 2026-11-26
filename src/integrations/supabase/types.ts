@@ -519,6 +519,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      access_approved_obra_id: { Args: never; Returns: string }
       access_can_observe: { Args: { target_obra: string }; Returns: boolean }
       access_contract: { Args: { target_obra: string }; Returns: boolean }
       access_is_admin: { Args: never; Returns: boolean }

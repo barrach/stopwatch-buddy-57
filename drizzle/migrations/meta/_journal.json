@@ -15,6 +15,20 @@
       "when": 1795695064262,
       "tag": "0001_verify_selected_access_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795695701037,
+      "tag": "0002_cache_contract_read_authorization",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795695776879,
+      "tag": "0003_verify_cached_contract_reads",
+      "breakpoints": true
     }
   ]
 }
