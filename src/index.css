@@ -119,6 +119,18 @@
 }
 
 @layer base {
+  .login-screen {
+    --background: 0 0% 100%;
+    --foreground: 220 25% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 25% 10%;
+    --muted-foreground: 220 10% 45%;
+    --border: 220 15% 88%;
+    --input: 220 15% 88%;
+    --accent: 220 70% 95%;
+    --accent-foreground: 220 70% 35%;
+  }
+
   * {
     @apply border-border;
   }
