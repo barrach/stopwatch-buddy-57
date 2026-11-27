@@ -833,9 +833,10 @@ export default function Dashboard() {
 
   const effectiveRouteChartFilter = availableChartRoutes.some(route => route.id === routeChartFilter) ? routeChartFilter : "all";
   const byRoute = useMemo(() => aggregateRouteProductivity(
-    effectiveRouteChartFilter === "all" ? records : records.filter(record => record.rota_id === effectiveRouteChartFilter),
+    (effectiveRouteChartFilter === "all" ? records : records.filter(record => record.rota_id === effectiveRouteChartFilter))
+      .filter(record => { const rt = dashboardRoutes.find(route => route.id === record.rota_id); return !rt || rt.obra_id === record.obra_id; }),
     allDescriptions, getHH, getParentCatName, canonicalDescription, effectiveObraFilter === "all",
-  ), [records, effectiveRouteChartFilter, allDescriptions, getHH, getParentCatName, effectiveObraFilter]);
+  ), [records, effectiveRouteChartFilter, allDescriptions, getHH, getParentCatName, effectiveObraFilter, dashboardRoutes]);
 
   // 6) By Time — productivity % breakdown, supports horario/weekday/month
   const byTimeGrouped = useMemo(() => {
